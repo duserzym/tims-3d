@@ -65,7 +65,7 @@ export class Chart {
   draw() {
     const { canvas, o } = this;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const W = this.wrap.clientWidth || 300, H = o.height;
+    const W = this.wrap.clientWidth || 300, H = o.fitHeight ? (this.wrap.clientHeight || o.height) : o.height;
     if (!W) return;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     canvas.style.width = W + 'px';
@@ -73,7 +73,9 @@ export class Chart {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const grid = css('--chart-grid', '#e6e9ee'), axis = css('--chart-axis', '#8a94a3'), fg = css('--fg-muted', '#5b6676');
-    const font = '11px ' + css('--font', 'sans-serif');
+    const talk = document.documentElement.classList.contains('talk');
+    const fontSize = (o.fontSize || 12) * (talk ? (o.talkScale || 4 / 3) : 1);
+    const font = `${fontSize}px ` + css('--font', 'sans-serif');
     ctx.font = font;
 
     let [x0, x1] = this._range('x', o.xLog);
@@ -81,7 +83,7 @@ export class Chart {
     if (o.xMin != null) x0 = o.xMin; if (o.xMax != null) x1 = o.xMax;
     if (o.yMin != null) y0 = o.yMin; if (o.yMax != null) y1 = o.yMax;
     if (!o.yLog && o.yMin == null && o.yMax == null) { const pad = (y1 - y0) * 0.06; y0 -= pad; y1 += pad; }
-    const L = 54, R = 10, T = o.title ? 20 : 8, B = 34;
+    const L = Math.max(talk ? 68 : 54, fontSize * 4.3), R = 12, T = o.title ? fontSize * 2 : 10, B = Math.max(talk ? 42 : 34, fontSize * 2.5);
     const pw = W - L - R, ph = H - T - B;
     const tx = o.xLog ? (v) => L + ((Math.log10(v) - Math.log10(x0)) / (Math.log10(x1) - Math.log10(x0))) * pw : (v) => L + ((v - x0) / (x1 - x0)) * pw;
     const ty = o.yLog ? (v) => T + ph - ((Math.log10(v) - Math.log10(y0)) / (Math.log10(y1) - Math.log10(y0))) * ph : (v) => T + ph - ((v - y0) / (y1 - y0)) * ph;
@@ -152,22 +154,23 @@ export class Chart {
     if (o.legend) {
       const items = this.series.filter((s) => s.name);
       ctx.font = font; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      let X = L + 8, Y = T + 9;
+      let X = L + 8, Y = T + 11;
+      const lineHeight = fontSize + 5;
       const lw = items.reduce((a, s) => Math.max(a, ctx.measureText(s.name).width), 0) + 22;
       if (items.length) {
         const pos = o.legendPos || 'tl';
         if (pos === 'tr') X = L + pw - lw - 4;
-        if (pos === 'br' || pos === 'bl') Y = T + ph - items.length * 14 - 2;
+        if (pos === 'br' || pos === 'bl') Y = T + ph - items.length * lineHeight - 2;
         if (pos === 'br') X = L + pw - lw - 4;
         ctx.fillStyle = css('--bg-elev', '#fff'); ctx.globalAlpha = 0.82;
-        ctx.fillRect(X - 4, Y - 8, lw + 4, items.length * 14 + 3);
+        ctx.fillRect(X - 4, Y - 10, lw + 4, items.length * lineHeight + 5);
         ctx.globalAlpha = 1;
       }
       for (const s of items) {
         ctx.strokeStyle = s.color; ctx.lineWidth = 2.5; ctx.setLineDash(s.dash || []);
         ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + 14, Y); ctx.stroke(); ctx.setLineDash([]);
         ctx.fillStyle = fg; ctx.fillText(s.name, X + 18, Y);
-        Y += 14;
+        Y += lineHeight;
       }
     }
   }

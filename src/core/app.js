@@ -32,10 +32,12 @@ export class App {
     this.panelEl = panel;
     this.onSceneTitle = onSceneTitle;
     this.clock = new THREE.Clock();
-    this.state = { labels: true, xray: false, beams: true, bloom: true, explode: 0, animate: false };
+    const mobile = viewport.clientWidth < 820 || window.matchMedia('(pointer: coarse)').matches;
+    this.state = { labels: true, xray: false, beams: true, bloom: !mobile, explode: 0, animate: false };
+    this._baseFov = 40;
 
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false }));
-    r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    r.setPixelRatio(Math.min(mobile ? 1.25 : 2, window.devicePixelRatio || 1));
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 0.85;
@@ -50,7 +52,10 @@ export class App {
 
     this.scene = new THREE.Scene();
     const pmrem = new THREE.PMREMGenerator(r);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const room = new RoomEnvironment();
+    this.scene.environment = pmrem.fromScene(room, 0.04).texture;
+    room.dispose();
+    pmrem.dispose();
     this.scene.environmentIntensity = 0.42;
     // vignette background (the bloom composer renders opaque, so use a scene background)
     {
@@ -70,13 +75,18 @@ export class App {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.screenSpacePanning = true;
+    this.controls.zoomSpeed = 0.65;
+    this.controls.touches.ONE = THREE.TOUCH.ROTATE;
+    this.controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+    // OrbitControls handles wheel/ctrl-wheel natively, including trackpad pinch.
+    this.controls.addEventListener('start', () => { this._fly = null; });
 
     // lights
     this.hemi = new THREE.HemisphereLight(0xdfe9ff, 0x2a2f38, 0.55);
     this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xffffff, 1.2);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.02;
     this.scene.add(this.sun, this.sun.target);
@@ -128,6 +138,13 @@ export class App {
     this.composer.setSize(w, hgt);
     this.bloom.setSize(w, hgt);
     this.camera.aspect = w / hgt;
+    this._updateProjection();
+  }
+
+  _updateProjection() {
+    // Preserve the horizontal framing of camera presets on portrait/touch layouts.
+    const aspect = Math.min(1, this.camera.aspect);
+    this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(this._baseFov / 2)) / aspect));
     this.camera.updateProjectionMatrix();
   }
 
@@ -159,39 +176,87 @@ export class App {
     if (el) { el.classList.add('overlay-legend'); this.viewport.append(el); }
   }
 
-  async loadScene(def, { explode = 0 } = {}) {
+  async loadScene(def, options = {}) {
+    const token = (this._loadToken || 0) + 1;
+    this._loadToken = token;
+    this._sceneLoading = true;
+    // Serialize creation: a slow source-field build must not mutate a newer scene.
+    const previous = this._loadPromise || Promise.resolve();
+    const job = previous.catch(() => {}).then(() => {
+      if (token !== this._loadToken) return false;
+      return this._loadScene(def, options, token);
+    });
+    this._loadPromise = job;
+    try { return await job; }
+    finally { if (token === this._loadToken) this._sceneLoading = false; }
+  }
+
+  async _loadScene(def, { explode = 0 } = {}, token) {
     this.setLoading('Building ' + def.title + '…');
-    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    let sceneModule;
+    try {
+      // Start importing immediately; a throttled RAF must not stall scene creation.
+      const [loaded] = await Promise.all([def.load ? def.load() : { default: def }, new Promise((r) => setTimeout(r, 0))]);
+      sceneModule = loaded.default;
+    }
+    catch (err) {
+      console.error(err);
+      this.setLoading(null);
+      this.panelEl.replaceChildren(h('div', { class: 'card' }, h('p', {}, 'Could not load scene. Reload to retry.')));
+      return false;
+    }
+    if (token !== this._loadToken) return false;
     this.unloadScene();
     const ctx = { app: this, THREE, label: (...a) => this.label(...a), setLoading: (t) => this.setLoading(t), overlay: (el) => this.overlay(el) };
     let inst;
     try {
-      inst = await def.create(ctx);
+      inst = await sceneModule.create(ctx);
     } catch (err) {
       console.error(err);
       this.setLoading(null);
       this.panelEl.replaceChildren(h('div', { class: 'card' }, h('div', { class: 'card-b' }, h('p', {}, 'Failed to build scene: ' + err.message))));
-      return;
+      return false;
     }
-    this.current = { def, ...inst };
-    this.scene.add(inst.root);
-    this.onSceneTitle && this.onSceneTitle(def);
-    this.panelEl.replaceChildren(...(inst.panel || []));
-    this._selCard = null;
-    this._configureStage(inst);
-    // per-scene defaults; X-ray resets to off unless the scene asks for it
-    const d = { xray: false, ...(inst.defaults || {}) };
-    for (const k of ['xray', 'labels', 'beams', 'bloom']) if (k in d) this.state[k] = d[k];
-    this.setLabels(this.state.labels);
-    this.onStateSync && this.onStateSync();
-    this.setExplode(explode);
-    this.applyXray();
-    this.applyBeams();
-    this.setLoading(null);
+    if (token !== this._loadToken) {
+      inst.dispose?.();
+      inst.root.traverse((o) => { if (o.isCSS2DObject) o.element.remove(); o.geometry?.dispose(); });
+      return false;
+    }
+    try {
+      this.current = { def, ...inst };
+      this.scene.add(inst.root);
+      this.onSceneTitle && this.onSceneTitle(def);
+      this.panelEl.replaceChildren(...(inst.panel || []));
+      this._selCard = null;
+      this._configureStage(inst);
+      // per-scene defaults; X-ray resets to off unless the scene asks for it
+      const d = { xray: false, ...(inst.defaults || {}) };
+      for (const k of ['xray', 'labels', 'beams', 'bloom']) if (k in d) this.state[k] = d[k];
+      this.setLabels(this.state.labels);
+      this.onStateSync && this.onStateSync();
+      this.setExplode(explode);
+      this.applyXray();
+      this.applyBeams();
+      inst.onReady?.();
+      // Initialize scene state and matrices before declaring the page ready.
+      inst.update?.(0, this._visibleTime || 0);
+      inst.root.updateMatrixWorld(true);
+      this.camera.updateMatrixWorld(true);
+      this.render();
+      this.setLoading(null);
+      return true;
+    } catch (err) {
+      console.error(err);
+      this.unloadScene();
+      this.setLoading(null);
+      this.panelEl.replaceChildren(h('div', { class: 'card' }, h('p', {}, 'Failed to initialize scene. Reload to retry.')));
+      return false;
+    }
   }
 
   unloadScene() {
     if (!this.current) return;
+    this._fly = null;
     this.current.dispose && this.current.dispose();
     this.scene.remove(this.current.root);
     this.current.root.traverse((o) => {
@@ -212,8 +277,8 @@ export class App {
     this.stageScale = s;
     this.camera.near = s / 400;
     this.camera.far = s * 60;
-    this.camera.fov = inst.camera?.fov ?? 40;
-    this.camera.updateProjectionMatrix();
+    this._baseFov = inst.camera?.fov ?? 40;
+    this._updateProjection();
     this.controls.minDistance = s * 0.05;
     this.controls.maxDistance = s * 12;
     // floor & grid
@@ -240,6 +305,7 @@ export class App {
   }
 
   resetView() {
+    this._fly = null;
     if (!this.home) return;
     this.camera.position.copy(this.home.pos);
     this.controls.target.copy(this.home.target);
@@ -250,9 +316,10 @@ export class App {
   flyTo(pos, target, ms = 900) {
     const p0 = this.camera.position.clone(), t0 = this.controls.target.clone();
     const p1 = new THREE.Vector3(...pos), t1 = new THREE.Vector3(...target);
-    const start = performance.now();
-    this._fly = (now) => {
-      const u = Math.min(1, (now - start) / ms);
+    let elapsed = 0;
+    this._fly = (dt) => {
+      elapsed += dt;
+      const u = Math.min(1, elapsed * 1000 / ms);
       const e = u * u * (3 - 2 * u);
       this.camera.position.lerpVectors(p0, p1, e);
       this.controls.target.lerpVectors(t0, t1, e);
@@ -329,6 +396,9 @@ export class App {
     let part = null;
     for (const hit of hits) {
       if (!hit.object.visible || hit.object.userData.beam || hit.object.isPoints || hit.object.isLine) continue;
+      let visible = true;
+      for (let p = hit.object.parent; p; p = p.parent) if (!p.visible) { visible = false; break; }
+      if (!visible) continue;
       if (this.state.xray) {
         let shell = false;
         for (let p = hit.object; p; p = p.parent) if (p.userData.shell) { shell = true; break; }
@@ -346,8 +416,8 @@ export class App {
       this.tooltip.classList.remove('hidden');
       const [x, y] = this._pointerPx;
       const W = this.viewport.clientWidth;
-      this.tooltip.style.left = Math.min(x + 14, W - 310) + 'px';
-      this.tooltip.style.top = y + 14 + 'px';
+      this.tooltip.style.left = Math.max(6, Math.min(x + 14, W - Math.min(310, W - 12))) + 'px';
+      this.tooltip.style.top = Math.max(6, Math.min(y + 14, this.viewport.clientHeight - this.tooltip.offsetHeight - 6)) + 'px';
       this.renderer.domElement.style.cursor = 'pointer';
     } else {
       this.hoverBox.visible = false;
@@ -393,12 +463,34 @@ export class App {
     if (this.state.bloom) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
     this.labelRenderer.render(this.scene, this.camera);
+    // Greedily keep readable callouts inside the viewport instead of stacking them.
+    if (!this._labelCullAt || performance.now() - this._labelCullAt > 100) {
+      this._labelCullAt = performance.now();
+      const bounds = this.viewport.getBoundingClientRect();
+      const reserved = [...this.viewport.querySelectorAll('.method-caption, .method-chart-card:not([hidden]), .method-spectrum-key:not([hidden])')]
+        .map((el) => el.getBoundingClientRect());
+      const labels = [];
+      this.current?.root.traverse((o) => { if (o.isCSS2DObject) labels.push(o.element); });
+      const priority = (el) => Number(el.matches('.hot,.callout,.method-callout'));
+      labels.sort((a, b) => priority(b) - priority(a));
+      const occupied = reserved;
+      const overlap = (a, b) => a.left < b.right + 3 && a.right > b.left - 3 && a.top < b.bottom + 3 && a.bottom > b.top - 3;
+      for (const el of labels) {
+        el.style.visibility = '';
+        if (!el.offsetWidth || el.style.display === 'none') continue;
+        const r = el.getBoundingClientRect();
+        if (r.left < bounds.left + 4 || r.right > bounds.right - 4 || r.top < bounds.top + 4 || r.bottom > bounds.bottom - 4 || occupied.some((box) => overlap(r, box))) el.style.visibility = 'hidden';
+        else occupied.push(r);
+      }
+    }
   }
 
   frame() {
     const dt = Math.min(0.05, this.clock.getDelta());
-    const t = this.clock.elapsedTime;
-    if (this._fly) this._fly(performance.now());
+    if (document.hidden) return;
+    this._visibleTime = (this._visibleTime || 0) + dt;
+    const t = this._visibleTime;
+    if (this._fly) this._fly(dt);
     if (this.state.animate) {
       const u = (Math.sin(t * 0.6) + 1) / 2;
       this.setExplode(u);

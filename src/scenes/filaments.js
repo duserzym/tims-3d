@@ -124,6 +124,7 @@ export default {
     seeP.style.fontSize = '12px';
     cfgCard.body.append(seg.el, cfgText, tempBox, ro.el, seeP);
     cards.push(cfgCard.el);
+    cfgCard.body.append(para('<a class="btn" href="#scene=fractionation&step=1">Where U/Pb fractionates in TIMS →</a>'));
 
     // element usage system
     const elCard = section('Element usage system', { icon: '⚛' });

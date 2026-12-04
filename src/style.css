@@ -177,19 +177,118 @@ table.tbl td.num { font-family: var(--mono); text-align: right; white-space: now
 .legend-inline span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
 .kbd { font: 11px var(--mono); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
 
-@media (max-width: 1100px) {
-  #app { grid-template-columns: 0 1fr 360px; }
-  #nav { position: fixed; z-index: 20; top: 58px; bottom: 0; left: 0; width: 260px; transform: translateX(-100%); transition: transform 0.2s; box-shadow: var(--shadow); }
-  #app.nav-open #nav { transform: none; }
-  .icon-btn { display: inline-grid; place-items: center; }
-  .brand-sub { max-width: 22vw; }
-}
-@media (max-width: 760px) {
-  #app { grid-template-columns: 1fr; grid-template-rows: auto 52vh auto; grid-template-areas: "top" "view" "panel"; height: auto; min-height: 100vh; }
-  #topbar { flex-wrap: wrap; padding: 8px 16px; gap: 8px; }
-  .toolbar { width: 100%; margin-left: 0; }
+/* Readability and presenter layouts. */
+#app { height: 100dvh; min-height: 0; grid-template-columns: 236px minmax(0, 1fr) 400px; }
+#viewport, #panel, #nav { min-width: 0; min-height: 0; }
+#panel { overflow-x: hidden; overflow-wrap: anywhere; }
+#panel .card-b { min-width: 0; }
+#panel .ctl { grid-template-columns: minmax(0, 1fr) auto; }
+#panel .ctl output { max-width: 100%; overflow-wrap: anywhere; }
+#panel .btn-row > * { max-width: 100%; }
+#panel .seg button { min-width: 0; }
+#panel table.tbl { table-layout: fixed; }
+#panel table.tbl td { overflow-wrap: anywhere; }
+#panel .tbl td.num { white-space: normal; }
+.nav-group, .nav-legal, .nav-item .d, .src, .ro .k, .legend-inline,
+table.tbl th, .tag, .ptable button .z, .ptable button .c, .hint { font-size: 12px; }
+.nav-item .d { line-height: 1.4; }
+.lbl, .lbl.callout { font-size: 12px; max-width: min(260px, 70vw); white-space: normal; text-align: center; }
+.lbl small { font-size: 12px; }
+.lbl { background: rgba(9, 14, 21, .9); }
+.icon-btn { display: inline-grid; place-items: center; flex: none; }
+.panel-toggle { display: none; }
+.toolbar { min-width: 0; scrollbar-width: thin; padding: 4px 0; }
+.toolbar > * { flex-shrink: 0; }
+.brand { flex-shrink: 1; }
+.brand > div { min-width: 0; }
+#viewport > canvas { touch-action: none; }
+#app.nav-collapsed { grid-template-columns: 0 minmax(0, 1fr) 400px; }
+#app.nav-collapsed #nav { position: fixed; top: 58px; bottom: 0; left: 0; width: 236px; transform: translateX(-100%); }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.btn:disabled { cursor: default; }
+.method-stepper { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+.method-stepper .btn { width: 34px; height: 34px; padding: 0; }
+.method-panel-title { font-weight: 650; }
+.method-keys { font-size: 12px; }
+.method-caption { position: absolute; z-index: 4; left: 18px; right: 18px; bottom: 40px; padding: 15px 18px; border-radius: 12px; border: 1px solid rgba(172,201,245,.45); background: rgba(9,16,26,.94); color: #f4f7fc; box-shadow: 0 8px 30px #0005; pointer-events: none; }
+.method-count { font-size: 13px; color: #aaccff; letter-spacing: .1em; font-weight: 700; }
+.method-title { font-size: 23px; font-weight: 700; line-height: 1.2; margin: 5px 0; }
+.method-caption p { font-size: 20px; line-height: 1.4; margin: 6px 0 0; }
+.method-view .hint { font-size: 12px; }
+.talk #app { grid-template-columns: 236px minmax(0, 1fr) 470px; }
+.talk #app.nav-collapsed { grid-template-columns: 0 minmax(0, 1fr) 470px; }
+.talk #panel { font-size: 18.9px; }
+.talk #panel :is(.btn,.ctl label,.toggle,.card h4) { font-size: 16.9px; }
+.talk #panel :is(.src,.note,.seg button,.ro .k,.legend-inline,.method-keys,.ctl output,table.tbl,table.tbl th,.tag) { font-size: 16.2px; }
+.talk #panel .ro .v { font-size: 17.55px; }
+.talk .lbl, .talk .lbl.callout, .talk .lbl small { font-size: 16.2px; }
+.talk .method-count { font-size: 17.55px; }
+.talk .method-title { font-size: 31px; }
+.talk .method-caption p { font-size: 27px; }
+.talk .method-caption { padding: 18px 22px; }
+.talk .method-stepper .btn { width: 39px; height: 39px; }
+@media (max-width: 1250px) {
   .explode input { width: 110px; }
-  #panel { border-left: 0; overflow: visible; padding: 12px 16px 40px; }
-  .brand-sub { max-width: 60vw; }
+  #topbar { gap: 8px; }
+  .brand-sub { max-width: 23vw; }
+}
+@media (max-width: 1100px) {
+  #app, .talk #app, #app.nav-collapsed, .talk #app.nav-collapsed { grid-template-columns: 0 minmax(0, 1fr) 360px; }
+  #nav, #app.nav-collapsed #nav { position: fixed; z-index: 20; top: 58px; bottom: 0; left: 0; width: 280px; transform: translateX(-100%); transition: transform .2s; box-shadow: var(--shadow); }
+  #app.nav-open #nav, #app.nav-collapsed.nav-open #nav { transform: none; }
+}
+@media (max-width: 819px) {
+  #app, .talk #app, #app.nav-collapsed, .talk #app.nav-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-rows: 108px minmax(0, 1fr); grid-template-areas: "top" "view"; }
+  #topbar { flex-wrap: wrap; align-content: center; padding: 6px 10px; gap: 5px 8px; }
+  .brand { flex: 1; }
+  .brand-sub { max-width: calc(100vw - 155px); }
+  .toolbar { width: 100%; margin-left: 0; flex-basis: 100%; }
+  .panel-toggle { display: inline-grid; width: 44px; }
+  #nav, #app.nav-collapsed #nav { top: 108px; max-width: 86vw; }
+  #panel { position: fixed; z-index: 21; top: 108px; bottom: 0; right: 0; width: min(400px, 88vw); padding: 12px 12px 40px; transform: translateX(100%); transition: transform .2s; box-shadow: var(--shadow); }
+  #app.panel-open #panel { transform: none; }
   .hint { display: none; }
+  .method-caption { left: 10px; right: 10px; bottom: 12px; padding: 12px; }
+  .method-title, .talk .method-title { font-size: 21px; }
+  .method-caption p, .talk .method-caption p { font-size: 17px; }
+  .talk .method-caption { padding: 12px; }
+}
+
+.tooltip { max-width: min(300px, calc(100% - 12px)); overflow-wrap: anywhere; }
+
+/* Projector plots live in the viewport and reserve the caption's measured height. */
+.method-chart-card {
+  position: absolute; z-index: 3; right: 18px;
+  bottom: calc(var(--caption-height, 180px) + 52px);
+  width: min(420px, calc(100% - 36px)); height: 280px;
+  display: flex; flex-direction: column; gap: 5px; padding: 12px;
+  border: 1px solid var(--border); border-radius: 12px;
+  color: var(--fg); background: var(--bg-elev); box-shadow: 0 8px 30px #0005;
+  pointer-events: none;
+}
+.method-chart-card[hidden], .method-spectrum-key[hidden], .method-pb-gauge[hidden] { display: none; }
+.method-chart-card > strong { font-size: 17px; line-height: 1.2; }
+.method-chart-readout { font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.method-chart-plot { flex: 1; min-height: 0; }
+.method-chart-plot .chart-box { height: 100%; margin: 0; }
+.method-chart-plot canvas { height: 100% !important; }
+.method-pb-gauge { height: 7px; border-radius: 6px; background: var(--bg-sunk); overflow: hidden; }
+.method-pb-gauge > span { display: block; height: 100%; background: #ffbd6a; }
+.method-spectrum-key { position: absolute; z-index: 3; top: 12px; left: 12px; max-width: calc(100% - 24px); padding: 9px 12px; border-radius: 8px; background: rgba(9,16,26,.94); font-size: 15px; line-height: 1.45; pointer-events: none; }
+.method-spectrum-key small { display: block; color: #c7d2e2; font-size: 12px; }
+.talk .method-chart-card { width: min(567px, calc(100% - 36px)); height: 378px; padding: 16px; gap: 7px; }
+.talk .method-chart-card > strong { font-size: 23px; }
+.talk .method-chart-readout { font-size: 17.55px; }
+.talk .method-spectrum-key { font-size: 20px; }
+.talk .method-spectrum-key small { font-size: 16px; }
+@media (max-width: 819px) {
+  .method-spectrum-key, .talk .method-spectrum-key { font-size: 12px; padding: 6px 8px; }
+  .method-spectrum-key small, .talk .method-spectrum-key small { font-size: 11px; }
+}
+
+.method-chart-card.compact-card, .talk .method-chart-card.compact-card { right: 10px; bottom: calc(var(--caption-height, 180px) + 52px); width: calc(100% - 20px); height: 225px; padding: 9px; gap: 3px; }
+.method-chart-card.compact-card > strong { font-size: 15px; }
+.method-chart-card.compact-card .method-chart-readout { font-size: 12px; }
+@media (max-width: 819px) {
+  .method-chart-card.compact-card, .talk .method-chart-card.compact-card { bottom: calc(var(--caption-height, 180px) + 24px); }
 }

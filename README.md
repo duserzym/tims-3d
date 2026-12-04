@@ -16,8 +16,12 @@ The ion optics and detector behaviour come from small physics modules, so the be
 | **Ion counter (SEM)** | A discrete-dynode and a conversion-dynode multiplier, an avalanche animation, a Pólya PHD, mass bias, and ageing with extracted charge. |
 | **Daly vs ion counter** | The same beam on both detectors: comparison table, overlaid PHDs, efficiency vs mass, and 24 h yield drift. |
 | **Total evaporation** | Rayleigh fractionation of a filament reservoir, comparing total evaporation (TE) with a conventional window. Includes Nu-style tuning on an ion counter and the pre-analysis loss it avoids. |
+| **[Where U/Pb fractionates in TIMS](https://duserzym.github.io/tims-3d/#scene=fractionation&step=1)** | Five presenter steps: a single Re/silica-gel load, Pb⁺, UO₂⁺ and oxide overlaps, Rayleigh drift, then ET2535 double-spike correction. Charts and spike ratios are explicitly illustrative. |
+| **[CA-ID-TIMS zircon method](https://duserzym.github.io/tims-3d/#scene=caidtims&step=1)** | Nine steps on a schematic lab bench, from annealing and chemical abrasion through spiking, dissolution, column chemistry, filament loading and TIMS measurement, with method notes and sources. |
 
 Global controls: **Explode** slider (<kbd>E</kbd>), **X-ray** housings (<kbd>X</kbd>), labels (<kbd>L</kbd>), beams (<kbd>B</kbd>), glow, and PNG export. Click any part for a short physical explanation. Deep links work, for example `#scene=instrument&vendor=nu&element=U&explode=0.6`.
+
+The method scenes support `&step=1` (one-based), Prev/Next, Play, ArrowLeft/ArrowRight, PageUp/PageDown, Space (play/pause), and Home (first step). Add `&talk=1` to any scene for larger projector text and an initially hidden navigation drawer; this mode stays active across scene changes. Reset view is available in the toolbar. On narrow screens, Menu and Info toggle the navigation and information drawers.
 
 Explore the new workbenches: [resistor feedback](https://duserzym.github.io/tims-3d/#scene=amplifier&mode=resistor), [capacitor integration](https://duserzym.github.io/tims-3d/#scene=amplifier&mode=capacitor), [Daly signal chain](https://duserzym.github.io/tims-3d/#scene=detectorSignal&detector=daly), [SEM signal chain](https://duserzym.github.io/tims-3d/#scene=detectorSignal&detector=sem).
 
