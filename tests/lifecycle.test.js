@@ -247,6 +247,61 @@ describe('CA apparatus framing in the unobscured canvas', () => {
   });
 });
 
+describe('CA exterior and close-up visual proportions', () => {
+  it('closes the full cabinet deck and keeps source inspection local to its cover', async () => {
+    vi.stubGlobal('location', { hash: '#scene=caidtims&step=9' });
+    const app = shell(); await app._loadScene(caidtims, {}, 1);
+    const station = app.current.root.children[8];
+    const cabinet = station.getObjectByName('Closed instrument cabinet');
+    const deck = cabinet.getObjectByName('continuous cabinet deck');
+    const size = new THREE.Box3().setFromObject(deck).getSize(new THREE.Vector3());
+    expect(size.x).toBeCloseTo(2.75, 5); expect(size.z).toBeCloseTo(1.04, 5);
+    expect(cabinet.children.filter((o) => o.name === 'front service panel')).toHaveLength(4);
+    const deckPose = deck.getWorldPosition(new THREE.Vector3());
+    expect(station.getObjectByName('20-position sample turret')).toBeDefined();
+    expect(station.getObjectByName('Source lens stack')).toBeDefined();
+    const sourceBox = new THREE.Box3().setFromObject(station.getObjectByName('source housing'));
+    for (const name of ['20-position sample turret', 'Source lens stack']) {
+      expect(sourceBox.containsBox(new THREE.Box3().setFromObject(station.getObjectByName(name)))).toBe(true);
+    }
+    app.current.update(5.1);
+    expect(deck.getWorldPosition(new THREE.Vector3()).distanceTo(deckPose)).toBeLessThan(1e-10);
+    app.unloadScene();
+  });
+  it.each([[1042, 924], [375, 704]])('keeps the bench supply secondary at %i × %i', async (width, height) => {
+    vi.stubGlobal('location', { hash: '#scene=caidtims&step=8&talk=1' });
+    const app = shell(width / height); app.viewport.clientWidth = width; app.viewport.clientHeight = height;
+    await app._loadScene(caidtims, {}, 1);
+    const station = app.current.root.children[7];
+    const supply = station.getObjectByName('Filament current supply');
+    const p = projectBox(new THREE.Box3().setFromObject(supply), app.camera, width, height);
+    expect((p.right - p.left) * (p.bottom - p.top) / (width * height)).toBeLessThan(0.08);
+    const readout = supply.getObjectByName('digital readout');
+    const displayBox = projectBox(new THREE.Box3().setFromObject(readout), app.camera, width, height);
+    expect((displayBox.right - displayBox.left) * (displayBox.bottom - displayBox.top) / (width * height)).toBeLessThan(0.015);
+    expect(displayBox.inDepth).toBe(true);
+    const region = app.current.visibleRegion();
+    expect(displayBox.left).toBeGreaterThanOrEqual(region.left); expect(displayBox.right).toBeLessThanOrEqual(region.right);
+    expect(displayBox.top).toBeGreaterThanOrEqual(region.top); expect(displayBox.bottom).toBeLessThanOrEqual(region.bottom);
+    app.current.update(10.2);
+    expect(readout.userData.displayValue).toBe('2.70');
+    expect(station.getObjectByName('ribbon top').material.emissiveIntensity).toBeGreaterThan(0);
+    app.unloadScene();
+  });
+  it('contrasts the column hood and labels the shared collection beaker', async () => {
+    vi.stubGlobal('location', { hash: '#scene=caidtims&step=7' });
+    const app = shell(); await app._loadScene(caidtims, {}, 1);
+    const station = app.current.root.children[6];
+    const hood = station.getObjectByName('Laminar-flow hood');
+    expect(hood.getObjectByName('hood back').material.color.r).toBeLessThan(0.15);
+    expect(hood.getObjectByName('visible raised sash edge')).toBeDefined();
+    let receiver;
+    station.traverse((o) => { if (o.userData.part?.name === 'Pb + U cut') receiver = o; });
+    expect(receiver.children.some((o) => o.element?.innerHTML === 'Pb + U cut')).toBe(true);
+    app.unloadScene();
+  });
+});
+
 describe('CA procedure animation witnesses', () => {
   it('keeps the tracer bottle capped on the pan, dispenses with clearance, and reweighs by 0.01 g', async () => {
     vi.stubGlobal('location', { hash: '#scene=caidtims&step=4' });
@@ -276,7 +331,7 @@ describe('CA procedure animation witnesses', () => {
     vi.stubGlobal('location', { hash: '#scene=caidtims&step=7' });
     const app = shell(); await app._loadScene(caidtims, {}, 1);
     let receiver, waste;
-    app.current.root.traverse((o) => { if (o.userData.part?.name === 'U + Pb collection cup') receiver = o; if (o.userData.part?.name === 'Matrix waste receiver') waste = o; });
+    app.current.root.traverse((o) => { if (o.userData.part?.name === 'Pb + U cut') receiver = o; if (o.userData.part?.name === 'Matrix waste receiver') waste = o; });
     expect(receiver.position.x).not.toBe(0); expect(waste.position.x).toBe(0);
     app.current.update(31.5); // matrix elution remains waste
     expect(receiver.position.x).not.toBe(0);
@@ -304,7 +359,7 @@ describe('CA procedure animation witnesses', () => {
     location.hash = '#scene=caidtims&step=8'; app.methodController.setFromHash();
     app.current.update(10.2);
     const current = app.current.root.children[7].getObjectByName('Filament current supply').getObjectByName('digital readout');
-    expect(current.userData.displayValue).toBe('2.7');
+    expect(current.userData.displayValue).toBe('2.70');
     app.unloadScene();
   });
   it('restores lighting on unload and refits the current apparatus after a portrait resize', async () => {

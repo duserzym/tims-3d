@@ -27,7 +27,7 @@ describe('CA-ID-TIMS protocol provenance', () => {
     expect(CA_STEPS[8].info).toContain('62 cm');
     expect(CA_STEPS[8].info).not.toContain('0.00205');
     expect(CA_STEPS[8].info).toContain('9 adjustable Faraday cups');
-    for (const step of CA_STEPS) { expect(step.sources.length).toBeGreaterThan(0); expect(step.info).toContain('Representative geometry'); }
+    for (const [i, step] of CA_STEPS.entries()) { expect(step.sources.length).toBeGreaterThan(0); expect(step.info).toContain(i === 8 ? 'Representative exterior' : 'Representative geometry'); }
   });
   it('retains the exact rinse, tracer and conversion recipe instead of substituting generic conditions', () => {
     expect(CA_DROPPER).toEqual({ bottleML: 30, dropUL: 30 });

@@ -90,7 +90,7 @@ export const CA_STEPS = [
   {
     title: 'TIMS · Isotopx Phoenix X62', condition: 'Pb⁺: Daly · UO₂⁺: Faradays',
     caption: 'Measure Pb by Daly peak hopping and U as UO₂⁺ on Faraday cups. Inspect the exterior, then open the source to see the turret and extraction optics.',
-    info: '<p>Phoenix X62: <b>62 cm dispersion</b> and <b>9 adjustable Faraday cups</b>. Pb⁺ is measured by Daly peak hopping (or Faraday/Daly dynamic measurement); UO₂⁺ by static collection on <b>three Faradays</b>. Approximate emission ranges: Pb <b>1200–1300 °C</b>; UO₂⁺ <b>1400–1600 °C</b>.</p><p>The reused cabinet, source, flight tube, magnet and collector model has representative exterior and internal geometry. Ion paths are schematic.</p>' + geometryNote,
+    info: '<p>Phoenix X62: <b>62 cm dispersion</b> and <b>9 adjustable Faraday cups</b>. Pb⁺ is measured by Daly peak hopping (or Faraday/Daly dynamic measurement); UO₂⁺ by static collection on <b>three Faradays</b>. Approximate emission ranges: Pb <b>1200–1300 °C</b>; UO₂⁺ <b>1400–1600 °C</b>.</p><p class="ca-geometry">Representative exterior; source internals and ion paths are schematic.</p>',
     refs: ['lab', 'boise', 'phoenix'],
   },
 ].map((step) => ({ ...step, sources: step.refs.map((id) => CA_SOURCES[id]) }));

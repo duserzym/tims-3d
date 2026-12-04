@@ -4,8 +4,7 @@ import { h, section, para, note } from '../core/ui.js';
 import { createMethod } from '../core/method.js';
 import { buildFilamentAssembly } from '../components/filament.js';
 import { registerParts } from '../components/parts.js';
-import { buildInstrument } from '../instruments/build.js';
-import { INSTRUMENTS } from '../instruments/specs.js';
+import { buildMethodPhoenix } from '../methods/ca-phoenix.js';
 import { CA_STEPS, CA_CONDITIONS, CA_COLUMN, focusRuler } from '../methods/caidtims.js';
 import { caVisibleRegion, frameApparatus } from '../methods/ca-framing.js';
 import { createHardware } from '../methods/ca-hardware.js';
@@ -156,7 +155,14 @@ export default {
     const dryCapsule = kit.capsule(stations[5], [-0.32, 0.043, 0.14], 120, false);
     label(5, 'Dry down → HCl conversion', [-0.25, 0.27, 0.14], '4 drops 6 M HCl · 7 mL moat');
 
-    kit.hood(stations[6], [0, 0, 0], 0.46, 0.34, 0.36);
+    const columnHood = kit.hood(stations[6], [0, 0, 0], 0.46, 0.34, 0.36);
+    const hoodWall = kit.physical({ color: 0x555e62, roughness: 0.96 });
+    const hoodDeck = kit.physical({ color: 0x919a97, roughness: 0.94 });
+    columnHood.traverse((o) => {
+      if (['hood back', 'hood side'].includes(o.name)) o.material = hoodWall;
+      if (['polypropylene deck', 'filter plenum'].includes(o.name)) o.material = hoodDeck;
+    });
+    box(columnHood, [0.436, 0.009, 0.009], [0, 0.2376, 0.17], kit.use('black'), 'visible raised sash edge');
     addReagents(6, ['6 M HCl', '3 M HCl', 'MQ water'], -0.085);
     const columns = group(stations[6], 'Microcolumn rack');
     focusItems[6] = [columns];
@@ -173,7 +179,7 @@ export default {
     for (const x of [-0.025, 0.025]) kit.column(columns, [x, 0.033, 0]);
     const receiver = kit.cup(columns, [0, 0.004, 0], 0.006, 0.017);
     const columnWaste = kit.cup(columns, [-0.025, 0.004, 0.027], 0.006, 0.017);
-    tag(receiver, 'U + Pb collection cup', 'After the matrix wash, U and Pb are co-collected and dried with dilute H₃PO₄.');
+    tag(receiver, 'Pb + U cut', 'After the matrix wash, U and Pb are co-collected and dried with dilute H₃PO₄.');
     tag(columnWaste, 'Matrix waste receiver', 'Kept separate from the purified U + Pb fraction.');
     const eluate = kit.liquid(receiver, 0.0048, 450, 0.001);
     label(6, 'AG1-X8 · 50 µL resin', [0, 0.094, 0], '200–400 mesh · chloride form');
@@ -184,15 +190,22 @@ export default {
     box(stations[7], [0.025, 0.008, 0.022], [-0.035, 0.004, 0.028], kit.use('black'), 'filament loading stand');
     const loadingPipette = kit.pipette(stations[7], [-0.035, 0.021, 0.028], true);
     loadingPipette.group.rotation.z = -1.15;
-    const currentSupply = group(stations[7], 'Filament current supply', [-0.083, 0, 0.012]);
-    box(currentSupply, [0.065, 0.035, 0.070], [0, 0.0175, 0], kit.use('black'));
-    const currentReadout = kit.display(currentSupply, [0, 0.020, 0.0355], 0.041, '0.0', 2);
+    const currentSupply = group(stations[7], 'Filament current supply', [-0.20, 0, -0.50]);
+    currentSupply.scale.setScalar(4); // 128 × 64 × 96 mm bench enclosure, behind the close-up.
+    box(currentSupply, [0.032, 0.016, 0.024], [0, 0.008, 0], kit.physical({ color: 0x555c60, roughness: 0.7 }), 'bench supply casing');
+    const currentReadout = kit.display(currentSupply, [-0.003, 0.010, 0.0125], 0.014, '0.00', 3);
+    const currentKnob = cyl(currentSupply, 0.0025, 0.002, [0.011, 0.007, 0.013], kit.use('black'), 'current adjustment knob');
+    currentKnob.rotation.x = Math.PI / 2;
+    const ampUnit = group(currentSupply, 'A display unit', [0.007, 0.010, 0.0134]);
+    for (const x of [-0.00065, 0.00065]) box(ampUnit, [0.0003, 0.0026, 0.0002], [x, 0, 0], kit.use('macor'));
+    for (const y of [0, 0.0012]) box(ampUnit, [0.0013, 0.00025, 0.0002], [0, y, 0], kit.use('macor'));
     for (const x of [-0.012, 0.012]) {
-      const wire = new THREE.LineCurve3(new THREE.Vector3(-0.083 + x, 0.008, 0.048), new THREE.Vector3(-0.035 + x / 5, 0.010, 0.028));
+      const wire = new THREE.LineCurve3(new THREE.Vector3(-0.20 + x * 2, 0.016, -0.448), new THREE.Vector3(-0.035 + x / 5, 0.010, 0.028));
       currentSupply.parent.add(new THREE.Mesh(new THREE.TubeGeometry(wire, 1, 0.0006, 5), kit.use('rubber')));
     }
     tag(currentSupply, 'Filament loading supply · amperes', 'Air dry, then slowly warm to about 2.7 A until H₃PO₄ fumes off and a dull glow appears.');
-    focusItems[7] = [filament.group, currentSupply];
+    // Frame the bead/posts and the fine tip; the supply is a secondary bench object.
+    focusItems[7] = [filament.group];
     kit.contact(stations[7], -0.06, 0.028, 0.07, 0.055);
     const loadingDrop = meshDrop(stations[7], kit, 0.00035);
     for (const p of filament.parts) tag(p.obj, p.name, 'Representative single Re filament on two posts through a ceramic/glass header. Load U + Pb together in silica gel + H₃PO₄; air dry, then slowly warm to about 2.7 A.');
@@ -202,20 +215,11 @@ export default {
     // visible clone directly and dispose originals when unloading this scene.
     for (const r of filament.ribbons) kit.own(r.mat);
 
-    const x62spec = { ...INSTRUMENTS.phoenix, id: 'phoenix-x62-method', name: 'Phoenix X62', magnet: { ...INSTRUMENTS.phoenix.magnet, targetD: 0.62 } };
-    const phoenix = buildInstrument(x62spec, { element: 'Pb', measureOn: 'ic', label: () => {} });
+    const phoenix = buildMethodPhoenix(kit);
     stations[8].add(phoenix.root);
     focusItems[8] = [phoenix.root];
-    kit.contact(stations[8], 0, 0, 1.5, 0.9);
+    kit.contact(stations[8], 0, 0, 1.5, 0.65);
     adopt(phoenix.root);
-    // The existing instrument includes assumed numerical component readouts.
-    // Keep this method view's click notes explicitly representative instead.
-    phoenix.root.traverse((o) => {
-      if (!o.userData.part) return;
-      const name = o.userData.part.name.replace(/\s*\([^)]*\)/g, '').replace(/\d+(?:\.\d+)?/g, '').trim();
-      tag(o, name || 'Phoenix X62 component', 'Representative Phoenix X62 geometry, reused from the instrument model. The facility confirms 62 cm dispersion and 9 Faraday cups. Exterior dimensions, turret count and detailed internal geometry are not vendor drawings.');
-    });
-    tag(phoenix.features.source, 'Phoenix X62 · source housing', 'Representative stainless vacuum source with removable cover, turret and extraction lenses. Use Source / turret for a camera close-up.');
     const sourcePart = phoenix.exploder.parts.find((p) => p.obj === phoenix.features.source);
     const instrumentBox = new THREE.Box3().setFromObject(phoenix.root);
     const instrumentCenter = instrumentBox.getCenter(new THREE.Vector3());
@@ -246,6 +250,15 @@ export default {
       root.updateMatrixWorld(true);
       const bounds = new THREE.Box3();
       for (const item of focusItems[i]) bounds.union(new THREE.Box3().setFromObject(item));
+      if (i === 7) {
+        // Include the first 12 mm of the real tapered tip, leaving the grip
+        // outside this bead/posts close-up. Coordinates remain in metres.
+        for (const y of [0, 0.012]) {
+          const point = loadingPipette.group.localToWorld(new THREE.Vector3(0, y, 0));
+          bounds.expandByPoint(point.clone().addScalar(0.00035));
+          bounds.expandByPoint(point.clone().addScalar(-0.00035));
+        }
+      }
       if (i === 3) bounds.union(new THREE.Box3(new THREE.Vector3(-0.23, 0, -0.145).add(stations[i].position), new THREE.Vector3(0.07, 0.218, 0.08).add(stations[i].position)));
       return bounds;
     };
@@ -257,7 +270,7 @@ export default {
       const captionTop = caption?.offsetHeight ? caption.getBoundingClientRect().top - top : undefined;
       return caVisibleRegion(width, height, { hudBottom, captionTop });
     };
-    const apparatus = (i) => frameApparatus(focusBox(i), app.viewport.clientWidth, app.viewport.clientHeight, visibleRegion(), i === 8 ? [0.3, 0.85, 1] : [0.25, 0.36, 1]);
+    const apparatus = (i) => frameApparatus(focusBox(i), app.viewport.clientWidth, app.viewport.clientHeight, visibleRegion(), i === 8 ? [0.26, 0.45, 1] : i === 6 ? [0.06, 0.25, 1] : i === 7 ? [0.12, 0.12, 1] : [0.25, 0.36, 1]);
     const fly = (camera) => app.flyTo(camera.position, camera.target, 1000);
     const detailView = () => {
       if (active === 8) { showSource(); return; }
@@ -280,6 +293,7 @@ export default {
     const inspect = section('Inspect apparatus');
     const overviewBtn = h('button', { class: 'btn', onclick: () => {
       heating = false; sourceOpen = false; sourceAuto = false; grainInspect = false;
+      sourceLabel.visible = false;
       const v = vesselViews[active];
       if (v) { v.cell.group.position.copy(v.home); v.oven.group.visible = false; v.oven.door.rotation.y = -1.65; v.inspection.setOpen(1); }
       exploder.set(app.state.explode);
@@ -313,6 +327,8 @@ export default {
     });
     sequence.body.append(table, para('Highlighted row runs now. Waste receives cleaning and matrix; the same Pb/U beaker receives both final cuts.'));
     const columnStatus = label(6, 'Waste', [0, 0.032, 0.015], 'clean → equilibrate → load → elute');
+    const cutLabel = ctx.label(receiver, 'Pb + U cut', { offset: [0, 0.023, 0], className: 'method-callout' });
+    labels.push({ i: 6, lbl: cutLabel });
     let lastColumnRow = -1;
     const matStates = new Map();
     const remember = (mat) => {
@@ -377,7 +393,7 @@ export default {
     function showSource() {
       sourceOpen = true; sourceAuto = false;
       sourceLabel.visible = true;
-      const bounds = new THREE.Box3().setFromObject(phoenix.features.turret);
+      const bounds = new THREE.Box3().setFromObject(phoenix.features.turret).union(new THREE.Box3().setFromObject(phoenix.features.lens));
       fly(frameApparatus(bounds, app.viewport.clientWidth, app.viewport.clientHeight, visibleRegion(), [0.25, 0.75, 1]));
     }
     const steps = CA_STEPS.map((step, i) => ({ ...step, get camera() { return apparatus(i); } }));
@@ -474,8 +490,8 @@ export default {
           const f = filament.ribbons[0];
           const cycle = t % 12;
           const current = 2.7 * THREE.MathUtils.smoothstep(cycle, 3, 10);
-          currentReadout.set(current.toFixed(1));
-          f.top.material.emissive.setRGB(0.13, 0.035, 0.008); f.top.material.emissiveIntensity = current > 2.4 ? 0.3 : 0;
+          currentReadout.set(current.toFixed(2));
+          f.top.material.emissive.setRGB(0.75, 0.12, 0.015); f.top.material.emissiveIntensity = current > 2.4 ? 0.65 : 0;
           loadingDrop.position.set(-0.035, 0.021 - Math.min(1, cycle / 1.2) * 0.004, 0.028); loadingDrop.visible = cycle < 1.2;
         }
         if (heating && vesselViews[active]) {
@@ -493,9 +509,8 @@ export default {
         }
         phoenix.exploder.set(app.state.explode);
         if (active === 8) {
-          phoenix.update(dt);
           if (sourceAuto && t > 5) showSource();
-          if (sourcePart && sourceOpen) sourcePart.obj.position.add(new THREE.Vector3(0, 0.4, -0.06));
+          if (sourcePart && sourceOpen) sourcePart.obj.position.copy(sourcePart.base).add(new THREE.Vector3(0, 0.4, -0.06));
         }
         const distance = app.camera.position.distanceTo(app.controls.target);
         // Match depth precision to the current zoom instead of retaining a
