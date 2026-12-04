@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { App } from '../src/core/app.js';
 import { createMethod } from '../src/core/method.js';
 import fractionation from '../src/scenes/fractionation.js';
+import { projectBox } from '../src/methods/ca-framing.js';
 import caidtims from '../src/scenes/caidtims.js';
 
 // Exercise real scene creation and the shell lifecycle without a GPU or browser.
@@ -72,7 +73,7 @@ describe('fresh method deep links', () => {
       const station = app.current.root.children.filter((o) => o.isGroup)[step - 1];
       const apparatus = [];
       station.traverseVisible((o) => {
-        if (o.isMesh && o.getWorldPosition(new THREE.Vector3()).y > station.position.y + 0.1 && frustum.intersectsObject(o)) apparatus.push(o);
+        if (o.isMesh && o.getWorldPosition(new THREE.Vector3()).y > station.position.y + 0.0001 && frustum.intersectsObject(o)) apparatus.push(o);
       });
       expect(apparatus.length).toBeGreaterThan(0);
     } else if (step === 1) {
@@ -163,5 +164,157 @@ describe('shared scene readiness', () => {
     expect(app.current).toBeNull(); expect(dispose).toHaveBeenCalledOnce();
     expect(app.setLoading).toHaveBeenLastCalledWith(null);
     error.mockRestore();
+  });
+});
+
+describe('real-scale CA-ID-TIMS isolation and inspection', () => {
+  it('keeps active materials bright across step changes and X-ray toggles', async () => {
+    vi.stubGlobal('location', { hash: '#scene=caidtims&step=1' });
+    const app = shell(); await app._loadScene(caidtims, {}, 1);
+    const stations = app.current.root.children;
+    const firstPaint = stations[0].getObjectByName('heater casing').children[0];
+    const firstColor = firstPaint.material.color.clone();
+    const bench = stations[0].children[0].material;
+    expect(bench).not.toBe(stations[1].children[0].material);
+    location.hash = '#scene=caidtims&step=2'; app.methodController.setFromHash();
+    expect(firstPaint.material.color.r).toBeLessThan(firstColor.r);
+    app.setXray(true); app.current.update(0);
+    location.hash = '#scene=caidtims&step=1'; app.methodController.setFromHash();
+    expect(firstPaint.material.color.getHex()).toBe(firstColor.getHex());
+    expect(firstPaint.material.opacity).toBeCloseTo(0.14, 10);
+    app.setXray(false); app.current.update(0);
+    expect(firstPaint.material.color.getHex()).toBe(firstColor.getHex());
+    expect(firstPaint.material.opacity).toBe(1);
+    app.unloadScene();
+  });
+  it('opens the actual Phoenix source after the exterior view and yields to orbit input', async () => {
+    vi.stubGlobal('location', { hash: '#scene=caidtims&step=9' });
+    const app = shell(); await app._loadScene(caidtims, {}, 1);
+    let source;
+    app.current.root.traverse((o) => { if (o.userData.part?.name === 'Phoenix X62 · source housing') source = o; });
+    expect(source).toBeDefined(); const base = source.position.clone();
+    app.current.update(5.1);
+    expect(source.position.y - base.y).toBeCloseTo(0.4, 8);
+    expect(app._fly).not.toBeNull();
+    app.current.update(1);
+    expect(source.position.y - base.y).toBeCloseTo(0.4, 8); // no accumulating offset
+    location.hash = '#scene=caidtims&step=9'; app.methodController.setFromHash();
+    app.controls.dispatchEvent({ type: 'start' }); app._fly = null;
+    app.current.update(6);
+    expect(source.position.distanceTo(base)).toBeLessThan(1e-10);
+    expect(app._fly).toBeNull();
+    app.unloadScene();
+  });
+  it('uses zoom-appropriate depth precision and restores shared shadow settings', async () => {
+    vi.stubGlobal('location', { hash: '#scene=caidtims&step=9' });
+    const app = shell(), initialBias = app.sun.shadow.normalBias;
+    await app._loadScene(caidtims, {}, 1);
+    expect(app.camera.near).toBeGreaterThan(0.001);
+    app.camera.position.copy(app.controls.target).add(new THREE.Vector3(0, 0.0014, 0));
+    app.current.update(0);
+    expect(app.camera.near).toBeCloseTo(0.0014 / 500, 12);
+    app.unloadScene(); expect(app.sun.shadow.normalBias).toBe(initialBias);
+  });
+  it('keeps geometric workload bounded for the complete nine-stage scene', async () => {
+    vi.stubGlobal('location', { hash: '#scene=caidtims&step=1' });
+    const app = shell(); await app._loadScene(caidtims, {}, 1);
+    let meshes = 0, triangles = 0;
+    app.current.root.traverse((o) => { if (o.isMesh) { meshes++; triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; } });
+    expect(meshes).toBeLessThan(3500); expect(triangles).toBeLessThan(600000);
+    console.log(`CA-ID-TIMS inventory: ${meshes} meshes, ${triangles} triangles (all nine stages; not draw calls or measured FPS)`);
+    app.unloadScene();
+  });
+});
+
+
+describe('CA apparatus framing in the unobscured canvas', () => {
+  const views = [[1042, 924], [375, 704]];
+  it.each(Array.from({ length: 9 }, (_, i) => views.map(([width, height]) => ({ step: i + 1, width, height }))).flat())('fits step $step at $width × $height with at least 25% coverage', async ({ step, width, height }) => {
+    vi.stubGlobal('location', { hash: `#scene=caidtims&step=${step}&talk=1` });
+    const app = shell(width / height);
+    app.viewport.clientWidth = width; app.viewport.clientHeight = height;
+    await app._loadScene(caidtims, {}, 1);
+    const box = app.current.focusBox(step - 1), region = app.current.visibleRegion();
+    const p = projectBox(box, app.camera, width, height);
+    expect(p.inDepth).toBe(true);
+    expect(p.left).toBeGreaterThanOrEqual(region.left);
+    expect(p.right).toBeLessThanOrEqual(region.right);
+    expect(p.top).toBeGreaterThanOrEqual(region.top);
+    expect(p.bottom).toBeLessThanOrEqual(region.bottom);
+    const coverage = (p.right - p.left) * (p.bottom - p.top) / ((region.right - region.left) * (region.bottom - region.top));
+    expect(coverage).toBeGreaterThanOrEqual(0.25);
+    app.unloadScene();
+  });
+});
+
+describe('CA procedure animation witnesses', () => {
+  it('keeps the tracer bottle capped on the pan, dispenses with clearance, and reweighs by 0.01 g', async () => {
+    vi.stubGlobal('location', { hash: '#scene=caidtims&step=4' });
+    const app = shell(1042 / 924); app.viewport.clientWidth = 1042;
+    await app._loadScene(caidtims, {}, 1);
+    const station = app.current.root.children[3];
+    const fill = station.getObjectByName('PFA microcapsule').getObjectByName('liquid meniscus').children[0];
+    expect(fill.geometry.parameters.height * Math.PI * 0.00314 ** 2 * 1e9).toBeCloseTo(120, 8);
+    const bottle = station.getObjectByName('ET535 / ET2535 dropper bottle');
+    const cap = bottle.getObjectByName('protective cap');
+    const initial = bottle.position.clone();
+    expect(cap.visible).toBe(true);
+    app.current.update(3.5);
+    expect(cap.visible).toBe(false);
+    const tip = new THREE.Vector3(0, 0.086, 0); bottle.updateWorldMatrix(true, true); bottle.localToWorld(tip);
+    expect(tip.y).toBeGreaterThan(station.position.y + 0.015);
+    expect(Math.abs(tip.x - station.position.x)).toBeLessThan(0.006);
+    const region = app.current.visibleRegion(), p = projectBox(app.current.focusBox(3), app.camera, 1042, 924);
+    expect(p.left).toBeGreaterThan(region.left); expect(p.right).toBeLessThan(region.right);
+    app.current.update(5);
+    expect(cap.visible).toBe(true); expect(bottle.position.distanceTo(initial)).toBeLessThan(1e-10);
+    const display = station.getObjectByName('Analytical balance').getObjectByName('digital readout');
+    expect(display.userData.displayValue).toBe('-0.0100');
+    app.unloadScene();
+  });
+  it('switches to one shared Pb/U beaker only after the matrix wash', async () => {
+    vi.stubGlobal('location', { hash: '#scene=caidtims&step=7' });
+    const app = shell(); await app._loadScene(caidtims, {}, 1);
+    let receiver, waste;
+    app.current.root.traverse((o) => { if (o.userData.part?.name === 'U + Pb collection cup') receiver = o; if (o.userData.part?.name === 'Matrix waste receiver') waste = o; });
+    expect(receiver.position.x).not.toBe(0); expect(waste.position.x).toBe(0);
+    app.current.update(31.5); // matrix elution remains waste
+    expect(receiver.position.x).not.toBe(0);
+    app.current.update(1); // Pb cut
+    expect(receiver.position.x).toBe(0); expect(waste.position.x).not.toBe(0);
+    app.current.update(4); // U cut uses the same beaker
+    expect(receiver.position.x).toBe(0);
+    app.unloadScene();
+  });
+  it('runs all six torque positions and reaches the approximately 2.7 A loading endpoint', async () => {
+    vi.stubGlobal('location', { hash: '#scene=caidtims&step=2' });
+    const app = shell(); await app._loadScene(caidtims, {}, 1);
+    const station = app.current.root.children[1], wrench = station.getObjectByName('Torque wrench');
+    const screws = Array.from({ length: 6 }, (_, i) => station.getObjectByName('Cap screw ' + (i + 1)));
+    const visited = [];
+    app.current.update(3); // close the cap before the torque sequence
+    for (let i = 0; i < 6; i++) {
+      if (i) app.current.update(1);
+      const nearest = screws.map((s, index) => ({ index, distance: s.getWorldPosition(new THREE.Vector3()).distanceTo(wrench.getWorldPosition(new THREE.Vector3())) })).sort((a, b) => a.distance - b.distance)[0];
+      visited.push(nearest.index + 1);
+      expect(wrench.visible).toBe(true);
+      expect(station.getObjectByName('six-screw jacket cap').position.y).toBe(0);
+    }
+    expect(visited).toEqual([1, 4, 2, 5, 3, 6]);
+    location.hash = '#scene=caidtims&step=8'; app.methodController.setFromHash();
+    app.current.update(10.2);
+    const current = app.current.root.children[7].getObjectByName('Filament current supply').getObjectByName('digital readout');
+    expect(current.userData.displayValue).toBe('2.7');
+    app.unloadScene();
+  });
+  it('restores lighting on unload and refits the current apparatus after a portrait resize', async () => {
+    vi.stubGlobal('location', { hash: '#scene=caidtims&step=2' });
+    const app = shell(), intensity = app.scene.environmentIntensity, background = app.scene.background;
+    await app._loadScene(caidtims, {}, 1);
+    app.viewport.clientWidth = 375; app.viewport.clientHeight = 704; app.camera.aspect = 375 / 704; app._updateProjection();
+    app.current.onResize();
+    const p = projectBox(app.current.focusBox(1), app.camera, 375, 704), region = app.current.visibleRegion();
+    expect(p.top).toBeGreaterThan(region.top); expect(p.bottom).toBeLessThan(region.bottom);
+    app.unloadScene(); expect(app.scene.environmentIntensity).toBe(intensity); expect(app.scene.background).toBe(background);
   });
 });

@@ -292,3 +292,24 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 @media (max-width: 819px) {
   .method-chart-card.compact-card, .talk .method-chart-card.compact-card { bottom: calc(var(--caption-height, 180px) + 24px); }
 }
+
+/* Real-scale method apparatus: condition and calibrated ruler stay away from
+   the geometry and the large bottom caption. No image textures are needed. */
+.ca-hud { position: absolute; z-index: 3; top: 14px; left: 14px; max-width: calc(100% - 28px); padding: 10px 13px; border: 1px solid #ffffff30; border-radius: 9px; color: #edf1f5; background: #0b1422ed; pointer-events: none; }
+.ca-condition { font-size: 18px; font-weight: 600; line-height: 1.35; }
+.ca-ruler { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; }
+.ca-scale-line { display: inline-block; border: solid #d6e0e5; border-width: 0 2px 2px; height: 7px; }
+.ca-hud small { display: block; font-size: 12px; color: #bbc6d0; margin-top: 5px; }
+.talk .ca-condition { font-size: 24px; }
+.talk .ca-ruler, .talk .ca-hud small { font-size: 16.2px; }
+@media (max-width: 819px) {
+  .ca-hud { top: 8px; left: 8px; max-width: calc(100% - 16px); padding: 7px 9px; }
+  .ca-condition, .talk .ca-condition { font-size: 14px; }
+  .ca-ruler, .talk .ca-ruler, .ca-hud small, .talk .ca-hud small { font-size: 12px; }
+}
+
+.ca-column-table { width: 100%; font-size: 12px; }
+.ca-column-table th, .ca-column-table td { text-align: left; padding: 5px 4px; }
+.ca-column-table tr.active { background: var(--accent-weak); color: var(--fg); outline: 2px solid var(--accent); }
+.ca-column-table tr.active td:first-child { font-weight: 750; }
+.ca-geometry { color: var(--fg-muted); font-size: .9em; }

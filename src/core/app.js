@@ -139,6 +139,7 @@ export class App {
     this.bloom.setSize(w, hgt);
     this.camera.aspect = w / hgt;
     this._updateProjection();
+    this.current?.onResize?.();
   }
 
   _updateProjection() {
@@ -467,7 +468,7 @@ export class App {
     if (!this._labelCullAt || performance.now() - this._labelCullAt > 100) {
       this._labelCullAt = performance.now();
       const bounds = this.viewport.getBoundingClientRect();
-      const reserved = [...this.viewport.querySelectorAll('.method-caption, .method-chart-card:not([hidden]), .method-spectrum-key:not([hidden])')]
+      const reserved = [...this.viewport.querySelectorAll('.method-caption, .method-chart-card:not([hidden]), .method-spectrum-key:not([hidden]), .ca-hud')]
         .map((el) => el.getBoundingClientRect());
       const labels = [];
       this.current?.root.traverse((o) => { if (o.isCSS2DObject) labels.push(o.element); });
